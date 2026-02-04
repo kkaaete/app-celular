@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#111827">
+    <title>JUAPOKER MANAGER PRO - Sistema de Gestão</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        * { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+        body { 
+            font-family: 'Montserrat', sans-serif; 
+            overscroll-behavior-y: none;
+            touch-action: manipulation;
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .active-tab { border-bottom: 4px solid #3b82f6; color: #3b82f6; }
+        
+        .poker-table {
+            position: relative; width: 100%; max-width: 500px; height: 300px;
+            background: radial-gradient(circle, #1a4a2e 0%, #0d2b1a 100%);
+            border: 12px solid #3d2b1f; border-radius: 150px; margin: 20px auto;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.5), 0 10px 20px rgba(0,0,0,0.4);
+            transition: all 0.3s ease;
+        }
+        .seat {
+            position: absolute; width: 70px; height: 38px; background: #1f2937;
+            border: 2px solid #4b5563; border-radius: 8px; display: flex;
+            flex-direction: column; align-items: center; justify-content: center;
+            font-size: 9px; font-weight: bold; color: white; transform: translate(-50%, -50%);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3); z-index: 10;
+            transition: all 0.2s ease;
+        }
+        .seat:hover {
+            transform: translate(-50%, -50%) scale(1.15);
+            z-index: 30;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.6);
+        }
+        .seat.dealer {
+            background: #b45309; border-color: #f59e0b;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.8);
+            z-index: 20; transform: translate(-50%, -50%) scale(1.1);
+        }
+        .seat.dealer:hover {
+            transform: translate(-50%, -50%) scale(1.25);
+        }
+        .seat.dealer::after {
+            content: "D"; position: absolute; top: -10px; right: -10px;
+            background: #f59e0b; color: #000; width: 22px; height: 22px;
+            border-radius: 50%; font-size: 12px; font-weight: 900;
+            display: flex; align-items: center; justify-content: center;
+            border: 3px solid #78350f; box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+        }
+        .player-list-container { 
+            max-height: 500px; overflow-y: auto; scrollbar-width: thin;
+            scrollbar-color: #4b5563 #1f2937; -webkit-overflow-scrolling: touch;
+        }
+        .player-list-container::-webkit-scrollbar { width: 8px; }
+        .player-list-container::-webkit-scrollbar-track { background: #111827; border-radius: 4px; }
+        .player-list-container::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        
+        .no-select {
+            -webkit-user-select: none; -moz-user-select: none;
+            -ms-user-select: none; user-select: none;
+        }
+        
+        @media print {
+            body { background: white; color: black; }
+            .no-print { display: none !important; }
+            .print-area { display: block !important; background: white !important; color: black !important; }
+            nav, header button, .tab-content:not(#content-ranking), 
+            #finalResultArea button:not(.pdf-btn), #notification { display: none !important; }
+            #content-ranking, #finalResultArea { display: block !important; }
+        }
+
+        .seats-list {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 8px; margin-top: 20px; background: rgba(31, 41, 55, 0.5);
+            padding: 15px; border-radius: 10px; border: 1px solid #374151;
+        }
+        .seat-item {
+            display: flex; align-items: center; gap: 10px; padding: 10px;
+            background: #111827; border-radius: 8px; border-left: 4px solid #3b82f6; font-size: 14px;
+        }
+        .seat-item.dealer-item {
+            border-left-color: #f59e0b;
+            background: linear-gradient(90deg, #451a03 0%, #111827 100%);
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.2);
+        }
+        .seat-number {
+            font-weight: 900; font-size: 16px; color: #3b82f6; min-width: 30px;
+            text-align: center; background: rgba(59, 130, 246, 0.1); padding: 4px; border-radius: 4px;
+        }
+        .seat-item.dealer-item .seat-number {
+            color: #f59e0b; background: rgba(245, 158, 11, 0.2); position: relative;
+        }
+        .seat-item.dealer-item .seat-number::after {
+            content: "D"; position: absolute; top: -8px; right: -8px;
+            background: #f59e0b; color: #000; font-size: 10px;
+            width: 16px; height: 16px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; font-weight: 900;
+        }
+
+        .loading-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            display: none; align-items: center; justify-content: center;
+            z-index: 9999; flex-direction: column; gap: 20px;
+        }
+        .loading-spinner {
+            width: 50px; height: 50px; border: 4px solid #374151;
+            border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .input-error { border-color: #ef4444 !important; background: rgba(239, 68, 68, 0.1) !important; }
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @media (max-width: 640px) {
+            .poker-table { height: 280px !important; border-width: 8px; }
+            .seat { width: 60px; height: 32px; font-size: 8px; }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen no-select">
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay no-print">
+        <div class="loading-spinner"></div>
+        <p class="text-white font-bold uppercase tracking-widest">Gerando imagem...</p>
+    </div>
+
+    <!-- Modal de Confirmação para Reset -->
+    <div id="resetModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-gray-800 p-8 rounded-2xl border border-red-500/50 max-w-md w-full shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-red-900/50 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-black text-red-400 uppercase mb-2">Zona de Perigo</h3>
+                <p class="text-sm text-gray-400">Digite a senha para apagar todos os dados.</p>
+            </div>
+            <input type="password" id="resetPassword" placeholder="Digite a senha..." 
+                class="w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-center text-xl font-mono tracking-widest mb-4 focus:border-red-500 outline-none"
+                onkeypress="if(event.key==='Enter') confirmReset()">
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="closeResetModal()" class="bg-gray-700 hover:bg-gray-600 py-3 rounded-lg font-bold text-sm uppercase">Cancelar</button>
+                <button onclick="confirmReset()" class="bg-red-600 hover:bg-red-700 py-3 rounded-lg font-bold text-sm uppercase">Confirmar Reset</button>
+            </div>
+            <p id="resetError" class="text-red-500 text-xs text-center mt-3 hidden">Senha incorreta!</p>
+        </div>
+    </div>
+
+    <!-- Modal de Validação -->
+    <div id="validationModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-gray-800 p-6 rounded-2xl border border-yellow-500/50 max-w-md w-full shadow-2xl">
+            <div class="text-center mb-4">
+                <div class="w-12 h-12 bg-yellow-900/50 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <h3 class="text-lg font-black text-yellow-400 uppercase mb-2">Atenção</h3>
+                <p id="validationMessage" class="text-sm text-gray-300 whitespace-pre-line"></p>
+            </div>
+            <button onclick="closeValidationModal()" class="w-full bg-yellow-600 hover:bg-yellow-700 py-3 rounded-lg font-bold text-sm uppercase">Entendi</button>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto p-4">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-6 border-b border-gray-700 pb-4 gap-4 no-print">
+            <div class="flex items-center gap-4">
+                <div>
+                    <h1 class="text-3xl font-black text-blue-500 tracking-tighter italic">JUAPOKER <span class="text-white">MANAGER PRO</span></h1>
+                    <p class="text-gray-400 text-sm font-medium uppercase tracking-widest">Gestão de Torneios & Ranking</p>
+                </div>
+                <button onclick="openResetModal()" class="bg-red-900/30 hover:bg-red-900/50 border border-red-800 text-red-400 px-3 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Reset
+                </button>
+            </div>
+            <div class="flex gap-4 w-full md:w-auto">
+                <div class="flex-1 md:flex-none bg-gray-800 p-4 rounded-xl border border-gray-700 shadow-2xl">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">Premiação Líquida (Projetada)</p>
+                    <p id="netPotDisplay" class="text-3xl font-mono text-green-400 font-black">R$ 0,00</p>
+                </div>
+                <div class="flex-1 md:flex-none bg-blue-900/30 p-4 rounded-xl border border-blue-800/50 shadow-2xl">
+                    <p class="text-[10px] text-blue-300 font-bold uppercase tracking-widest mb-1">Jogadores</p>
+                    <p id="confirmedCount" class="text-3xl font-mono text-blue-400 font-black">0/0</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navegação -->
+        <nav class="flex space-x-2 md:space-x-6 mb-8 border-b border-gray-800 overflow-x-auto pb-1 no-print">
+            <button onclick="showTab('financeiro')" id="tab-financeiro" class="pb-2 px-4 font-bold active-tab transition text-xs uppercase whitespace-nowrap">Financeiro</button>
+            <button onclick="showTab('status')" id="tab-status" class="pb-2 px-4 font-bold transition text-xs uppercase whitespace-nowrap text-yellow-500">⚠️ Status Pagto</button>
+            <button onclick="showTab('pix')" id="tab-pix" class="pb-2 px-4 font-bold transition text-xs uppercase whitespace-nowrap text-green-400">💳 Pix</button>
+            <button onclick="showTab('mesas')" id="tab-mesas" class="pb-2 px-4 font-bold transition text-xs uppercase whitespace-nowrap">🎲 Mesas</button>
+            <button onclick="showTab('ranking')" id="tab-ranking" class="pb-2 px-4 font-bold transition text-xs uppercase whitespace-nowrap">🏆 Finalizar</button>
+        </nav>
+
+        <!-- Tab: Financeiro -->
+        <section id="content-financeiro" class="tab-content active">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <div class="lg:col-span-1 bg-gray-800 p-5 rounded-xl border border-gray-700 h-fit shadow-xl">
+                    <h2 class="text-sm font-black mb-4 text-blue-400 uppercase tracking-widest italic">⚙️ Parâmetros</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 uppercase font-bold mb-1">Buy-in (R$)</label>
+                            <input type="number" id="cfg-buyin" value="55" min="0" step="0.01" onchange="updateAllTotals()" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-sm outline-none focus:border-blue-500 font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-yellow-500 uppercase font-bold mb-1">Taxa Administrativa (R$)</label>
+                            <input type="number" id="cfg-tax" value="10" min="0" step="0.01" onchange="updateAllTotals()" class="w-full bg-gray-700 border border-yellow-600 rounded p-2 text-sm outline-none focus:border-yellow-400 font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 uppercase font-bold mb-1">Rebuy (R$)</label>
+                            <input type="number" id="cfg-rebuy" value="55" min="0" step="0.01" onchange="updateAllTotals()" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-sm outline-none focus:border-blue-500 font-bold">
+                        </div>
+                    </div>
+                    <button onclick="reloadFrequentPlayers()" class="w-full mt-6 bg-gray-700 hover:bg-gray-600 py-3 rounded text-[10px] font-black uppercase border border-gray-600 italic">Recarregar Frequentes</button>
+                </div>
+
+                <div class="lg:col-span-3 bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-lg flex flex-col">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                        <h2 class="text-xl font-black italic uppercase">Controle de Caixa</h2>
+                        <div class="flex space-x-2 w-full md:w-auto">
+                            <input type="text" id="playerName" class="flex-1 bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm focus:border-blue-500 outline-none font-bold" placeholder="NOME DO JOGADOR..." onkeypress="if(event.key==='Enter') addPlayer()">
+                            <button onclick="addPlayer()" class="bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded text-xs font-black transition uppercase shadow-lg">Adicionar</button>
+                        </div>
+                    </div>
+                    <div class="player-list-container border border-gray-700 rounded-lg bg-gray-900/50 flex-1">
+                        <table class="w-full text-left">
+                            <thead class="bg-gray-800 text-[10px] text-gray-400 uppercase sticky top-0 border-b border-gray-700 z-20">
+                                <tr>
+                                    <th class="p-4">Jogador</th>
+                                    <th class="p-4 text-center">Confirmado</th>
+                                    <th class="p-4 text-center">Pg Entrada</th>
+                                    <th class="p-4 text-center">Rebuys</th>
+                                    <th class="p-4 text-right">Total</th>
+                                    <th class="p-4 w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="playerTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab: Status -->
+        <section id="content-status" class="tab-content">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Coluna PAGOU -->
+                <div class="bg-gray-800 p-6 rounded-xl border border-green-800/50 shadow-xl">
+                    <h3 class="text-lg font-black text-green-400 uppercase mb-4 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-green-500 rounded-full animate-pulse"></span>
+                        PAGOU (Entrada)
+                    </h3>
+                    <div id="paidList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+                    <div class="mt-4 pt-4 border-t border-gray-700">
+                        <p class="text-xs text-gray-400 uppercase font-bold">Total Recebido (Entradas)</p>
+                        <p id="totalPaidAmount" class="text-2xl font-mono font-black text-green-400">R$ 0,00</p>
+                    </div>
+                </div>
+
+                <!-- Coluna FALTA PAGAR -->
+                <div class="bg-gray-800 p-6 rounded-xl border border-red-800/50 shadow-xl">
+                    <h3 class="text-lg font-black text-red-400 uppercase mb-4 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></span>
+                        FALTA PAGAR (Pegou Ficha)
+                    </h3>
+                    <div id="pendingList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+                    <div class="mt-4 pt-4 border-t border-gray-700">
+                        <p class="text-xs text-gray-400 uppercase font-bold">Total Pendente (Entradas)</p>
+                        <p id="totalPendingAmount" class="text-2xl font-mono font-black text-red-400">R$ 0,00</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab: Pix -->
+        <section id="content-pix" class="tab-content">
+            <div class="max-w-2xl mx-auto">
+                <div class="bg-gray-800 p-8 rounded-3xl border border-gray-700 shadow-2xl text-center">
+                    <div class="inline-block p-4 rounded-full bg-green-900/30 border border-green-500/30 mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <h2 class="text-3xl font-black text-white italic uppercase mb-2">Pagamento via Pix</h2>
+                    
+                    <div class="bg-white p-6 rounded-2xl inline-block w-full mb-6 border-4 border-gray-700 shadow-lg">
+                        <img id="pixQRCode" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=00020101021126790014BR.GOV.BCB.PIX2557pix-qr.mercadopago.com/instore/ol/v2/rYX8SyqhKrxUl25ZO7tr5204000053039865802BR592510.894.196%20LEANDRO%20CAETAN6009SAO%20PAULO62080504mpis63044B8A" 
+                            class="w-64 h-64 mx-auto" alt="QR Code Pix">
+                        <p class="text-gray-900 text-xs font-bold mt-2 uppercase">Escaneie para pagar</p>
+                    </div>
+
+                    <button onclick="copyPixKey()" class="bg-green-600 hover:bg-green-700 w-full py-5 rounded-2xl font-black uppercase tracking-widest flex items-center justify-center gap-3 transition shadow-lg mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                        </svg>
+                        Copiar Código Pix
+                    </button>
+
+                    <div class="bg-blue-900/20 border border-blue-700/30 rounded-lg p-4">
+                        <p class="text-[10px] text-blue-400 uppercase font-bold mb-1">Valor do Buy-in</p>
+                        <p id="pixBuyInValue" class="text-2xl font-mono font-black text-white">R$ 55,00</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab: Mesas - ATUALIZADO COM BALANCEAMENTO -->
+        <section id="content-mesas" class="tab-content text-center">
+             <div class="mb-6 no-print">
+                <button onclick="randomizeTables()" class="bg-purple-600 hover:bg-purple-700 px-10 py-4 rounded-xl font-black shadow-2xl transition uppercase tracking-widest text-sm hover:scale-105 active:scale-95">
+                    🎲 Sortear Mesas & Posições
+                </button>
+                <div class="mt-3 space-y-1">
+                    <p class="text-gray-500 text-xs uppercase font-bold">Máximo 10 jogadores por mesa • Balanceamento automático</p>
+                    <p class="text-gray-600 text-[10px] uppercase">Diferença máxima de 1 jogador entre mesas</p>
+                </div>
+             </div>
+             <div id="tablesContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-8"></div>
+        </section>
+
+        <!-- Tab: Finalizar -->
+        <section id="content-ranking" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 no-print">
+                <div class="lg:col-span-2 bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-xl">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-black text-blue-400 italic uppercase">🏆 Classificação Final (1º ao 9º)</h2>
+                        <span class="text-xs text-gray-400">Evite duplicar jogadores</span>
+                    </div>
+                    
+                    <div class="bg-yellow-900/20 border border-yellow-700/50 rounded-lg p-3 mb-4 flex items-center justify-between">
+                        <span class="text-xs text-yellow-500 font-bold uppercase">Premiação Disponível (Projetada):</span>
+                        <span id="availablePrize" class="text-lg font-mono font-black text-yellow-400">R$ 0,00</span>
+                    </div>
+
+                    <div id="rankingValidationAlert" class="hidden bg-red-900/30 border border-red-500/50 rounded-lg p-3 mb-4">
+                        <p class="text-xs text-red-400 font-bold flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span id="rankingValidationText"></span>
+                        </p>
+                    </div>
+
+                    <div id="placementInputs" class="space-y-2"></div>
+
+                    <div class="mt-4 p-3 bg-gray-900/50 rounded-lg border border-gray-700">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-gray-400 uppercase font-bold">Total Distribuído:</span>
+                            <span id="totalPercentDisplay" class="font-mono font-bold text-green-400">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2 mt-2">
+                            <div id="percentBar" class="bg-green-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <button onclick="calculateRanking()" class="w-full bg-green-600 hover:bg-green-700 py-4 rounded-xl font-black uppercase tracking-widest transition shadow-2xl mt-4">
+                        Gerar Relatório Final
+                    </button>
+                </div>
+
+                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 h-fit shadow-xl">
+                    <h2 class="text-xs font-black mb-4 text-yellow-500 uppercase tracking-widest border-b border-gray-700 pb-2">Config. de Pontos</h2>
+                    <div id="ptsInputsGrid" class="grid grid-cols-1 gap-2"></div>
+                </div>
+            </div>
+
+            <!-- Área de Resultado Final -->
+            <div id="finalResultArea" class="mt-10 bg-gray-900 p-4 md:p-8 rounded-2xl border-2 border-blue-500/30 hidden shadow-2xl fade-in">
+                <div id="captureArea" style="background: #111827; padding: 30px; border-radius: 12px;">
+                    <div class="flex justify-between items-end mb-6 border-b-2 border-blue-600 pb-4">
+                        <div>
+                            <h1 class="text-3xl md:text-4xl font-black italic text-white mb-1">🏆 JUAPOKER <span class="text-blue-500">CHAMPIONSHIP</span></h1>
+                            <p class="text-xs text-gray-400 uppercase font-bold tracking-widest">Resultado Oficial do Torneio</p>
+                        </div>
+                        <div class="text-right">
+                            <p id="reportDate" class="text-sm font-bold text-gray-300"></p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                        <div class="bg-gray-800 p-3 rounded border border-gray-600">
+                            <p class="text-[10px] uppercase text-gray-400 font-bold">Buy-in</p>
+                            <p id="repBuyIn" class="text-lg font-mono font-bold text-white"></p>
+                        </div>
+                        <div class="bg-gray-800 p-3 rounded border border-gray-600">
+                            <p class="text-[10px] uppercase text-gray-400 font-bold">Jogadores</p>
+                            <p id="repPlayerCount" class="text-lg font-mono font-bold text-white"></p>
+                        </div>
+                        <div class="bg-gray-800 p-3 rounded border border-red-800/50">
+                            <p class="text-[10px] uppercase text-red-400 font-bold">Taxas</p>
+                            <p id="repTaxTotal" class="text-lg font-mono font-bold text-red-400"></p>
+                        </div>
+                        <div class="bg-blue-900/30 p-3 rounded border border-blue-500/50">
+                            <p class="text-[10px] uppercase text-blue-400 font-bold">Prêmio Total</p>
+                            <p id="repNetPot" class="text-xl font-mono font-black text-blue-400"></p>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-black text-blue-400 uppercase mb-3 text-center bg-gray-800 py-2 rounded">Classificação Final - Top 9</h3>
+                    <table class="w-full text-left mb-6 text-sm">
+                        <thead>
+                            <tr class="text-gray-300 border-b border-gray-600 uppercase text-xs font-black bg-gray-800">
+                                <th class="p-2 md:p-3 w-12">Pos</th>
+                                <th class="p-2 md:p-3">Jogador</th>
+                                <th class="p-2 md:p-3 text-center">Pts</th>
+                                <th class="p-2 md:p-3 text-right">Prêmio</th>
+                            </tr>
+                        </thead>
+                        <tbody id="finalTableBody"></tbody>
+                    </table>
+
+                    <div class="bg-gradient-to-r from-yellow-900/20 via-gray-800 to-yellow-900/20 border border-yellow-500/30 rounded-lg p-4 mb-4">
+                        <h3 class="text-yellow-400 font-black uppercase text-sm mb-3 text-center">🏆 Pódio</h3>
+                        <div id="prizeBreakdown" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <div class="text-center text-xs text-gray-500 mt-4 pt-4 border-t border-gray-700">
+                        <p class="font-bold">JUAPOKER MANAGER PRO</p>
+                        <p id="repTimestamp" class="text-[10px] mt-1"></p>
+                    </div>
+                </div>
+
+                <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 no-print border-t border-gray-700 pt-6">
+                    <button onclick="generateShareImage()" class="bg-purple-600 hover:bg-purple-700 px-6 py-4 rounded-xl font-black text-xs uppercase transition shadow-lg flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Gerar Imagem
+                    </button>
+                    <button onclick="window.print()" class="bg-red-600 hover:bg-red-700 px-6 py-4 rounded-xl font-black text-xs uppercase transition shadow-lg flex items-center justify-center gap-2 pdf-btn">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                        </svg>
+                        Imprimir / PDF
+                    </button>
+                    <button onclick="exportWinnersCSV()" class="bg-blue-600 hover:bg-blue-700 px-6 py-4 rounded-xl font-black text-xs uppercase transition shadow-lg flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        Exportar CSV
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="notification" class="fixed bottom-5 right-5 transform translate-y-24 opacity-0 transition-all duration-500 bg-blue-600 text-white px-6 py-4 rounded-2xl z-50 shadow-2xl font-black uppercase text-xs tracking-widest border-2 border-white/20 no-print max-w-[90vw] text-center"></div>
+
+    <script>
+        // ==========================================
+        // CONFIGURAÇÕES E CONSTANTES
+        // ==========================================
+        const frequentNames = [
+            "GAZELA", "MARLON", "MARCOS A", "LUAN", "NEGO", 
+            "ALEX", "VAROLO", "JAIME", "CARDOSO", "THIAGO BAUAUA", 
+            "SILVANA", "TUCANINHO", "LUCAS MATOSO", "CAETANO", "BROYS", 
+            "BUNDINHA", "DIEGO D", "ATILA", "MEXICANO", "CLAUDIOMIRO", 
+            "FRED", "PAULO"
+        ];
+
+        const defaultPts = [100, 80, 65, 55, 45, 35, 25, 15, 10];
+        const defaultPcts = [50, 30, 20, 0, 0, 0, 0, 0, 0]; 
+        const RESET_PASSWORD = "192837";
+        const DEFAULT_PIX_KEY = "00020101021126790014BR.GOV.BCB.PIX2557pix-qr.mercadopago.com/instore/ol/v2/rYX8SyqhKrxUl25ZO7tr5204000053039865802BR592510.894.196 LEANDRO CAETAN6009SAO PAULO62080504mpis63044B8A";
+        
+        let players = [];
+        let lastRankingResult = [];
+        let currentTab = 'financeiro';
+
+        // ==========================================
+        // INICIALIZAÇÃO
+        // ==========================================
+        function initSystem() {
+            reloadFrequentPlayers(true);
+            renderPlacementInputs();
+        }
+
+        // ==========================================
+        // MODAIS E UTILITÁRIOS
+        // ==========================================
+        function openResetModal() {
+            document.getElementById('resetModal').classList.remove('hidden');
+            document.getElementById('resetPassword').value = '';
+            setTimeout(() => document.getElementById('resetPassword').focus(), 100);
+        }
+
+        function closeResetModal() {
+            document.getElementById('resetModal').classList.add('hidden');
+        }
+
+        function closeValidationModal() {
+            document.getElementById('validationModal').classList.add('hidden');
+        }
+
+        function showValidation(message) {
+            document.getElementById('validationMessage').innerText = message;
+            document.getElementById('validationModal').classList.remove('hidden');
+        }
+
+        function confirmReset() {
+            if (document.getElementById('resetPassword').value === RESET_PASSWORD) {
+                players = [];
+                lastRankingResult = [];
+                document.getElementById('finalResultArea').classList.add('hidden');
+                reloadFrequentPlayers(true);
+                closeResetModal();
+                notify("SISTEMA RESETADO!", "bg-green-600");
+            } else {
+                document.getElementById('resetError').classList.remove('hidden');
+                setTimeout(() => document.getElementById('resetError').classList.add('hidden'), 2000);
+            }
+        }
+
+        function notify(msg, color = "bg-blue-600", duration = 4000) {
+            const n = document.getElementById('notification');
+            n.innerText = msg;
+            n.className = `fixed bottom-5 right-5 p-4 rounded-2xl text-white z-50 transition-all duration-300 shadow-2xl font-black text-xs tracking-widest border-2 border-white/20 ${color} max-w-[90vw] text-center`;
+            n.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => n.classList.add('translate-y-24', 'opacity-0'), duration);
+        }
+
+        // ==========================================
+        // NAVEGAÇÃO
+        // ==========================================
+        function showTab(tabId) {
+            currentTab = tabId;
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(b => {
+                b.classList.remove('active-tab', 'text-green-400', 'text-yellow-500');
+            });
+            
+            document.getElementById(`content-${tabId}`).classList.add('active');
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            activeBtn.classList.add('active-tab');
+            if(tabId === 'pix') activeBtn.classList.add('text-green-400');
+            if(tabId === 'status') activeBtn.classList.add('text-yellow-500');
+            
+            if(tabId === 'ranking') {
+                renderPlacementInputs();
+                updateAvailablePrize();
+            }
+            if(tabId === 'status') updatePaymentStatus();
+            if(tabId === 'pix') updatePixValue();
+        }
+
+        // ==========================================
+        // GESTÃO FINANCEIRA
+        // ==========================================
+        function updateAllTotals() {
+            const buyIn = parseFloat(document.getElementById('cfg-buyin').value) || 0;
+            const taxVal = parseFloat(document.getElementById('cfg-tax').value) || 0;
+            const rebuyVal = parseFloat(document.getElementById('cfg-rebuy').value) || 0;
+            
+            let gross = 0, taxTotal = 0, confirmedCount = 0;
+
+            players.forEach(p => {
+                let pTotal = 0;
+                // Calculo do PREMIO PROJETADO (Baseado em Confirmados)
+                if(p.isConfirmed) {
+                    taxTotal += taxVal;
+                    gross += buyIn; // Adiciona ao bruto esperado
+                    confirmedCount++;
+                    // Para exibição na linha, mostra o valor esperado
+                    pTotal += buyIn;
+                }
+                
+                if(p.rebuysCount > 0) {
+                    p.paidRebuys = true;
+                    const rebuyAmount = (p.rebuysCount * rebuyVal);
+                    pTotal += rebuyAmount;
+                    gross += rebuyAmount; // Adiciona ao bruto esperado
+                } else {
+                    p.paidRebuys = false;
+                }
+                p.total = pTotal;
+            });
+
+            const net = gross - taxTotal;
+            document.getElementById('netPotDisplay').innerText = `R$ ${net.toLocaleString('pt-br', {minimumFractionDigits: 2})}`;
+            document.getElementById('confirmedCount').innerText = `${confirmedCount}/${players.length}`;
+            
+            renderPlayers();
+            updatePaymentStatus();
+            updateAvailablePrize();
+        }
+
+        function renderPlayers() {
+            const tbody = document.getElementById('playerTableBody');
+            tbody.innerHTML = players.map(p => `
+                <tr class="border-b border-gray-800 text-sm hover:bg-gray-800/50 transition ${p.isConfirmed ? 'bg-blue-900/10' : 'bg-red-900/5'}">
+                    <td class="p-4 font-bold text-gray-200 uppercase flex items-center gap-2">
+                        ${p.isConfirmed 
+                            ? (p.hasPaidEntry ? '<span class="w-2 h-2 bg-green-500 rounded-full"></span>' : '<span class="w-2 h-2 bg-yellow-500 rounded-full animate-pulse"></span>')
+                            : '<span class="w-2 h-2 bg-gray-600 rounded-full"></span>'
+                        }
+                        ${p.name}
+                    </td>
+                    <!-- Checkbox CONFIRMADO -->
+                    <td class="p-4 text-center">
+                        <input type="checkbox" ${p.isConfirmed?'checked':''} onchange="toggleConfirmed(${p.id})" class="w-5 h-5 accent-blue-500 rounded cursor-pointer">
+                    </td>
+                    <!-- Checkbox PAGO -->
+                    <td class="p-4 text-center">
+                        <input type="checkbox" ${p.hasPaidEntry?'checked':''} onchange="togglePaidEntry(${p.id})" class="w-5 h-5 accent-green-500 rounded cursor-pointer">
+                    </td>
+                    <td class="p-4 text-center">
+                        <div class="flex items-center justify-center space-x-2">
+                            <input type="checkbox" ${p.paidRebuys?'checked':''} onchange="togglePaidRebuys(${p.id})" class="w-4 h-4 accent-yellow-500 rounded cursor-pointer">
+                            <div class="flex items-center bg-gray-700 rounded p-1">
+                                <button onclick="adjustRebuy(${p.id}, -1)" class="w-5 h-5 bg-gray-600 hover:bg-gray-500 rounded flex items-center justify-center text-xs font-bold transition">-</button>
+                                <span class="w-6 text-center font-mono font-bold text-xs ${p.rebuysCount > 0 ? 'text-yellow-400' : 'text-gray-400'}">${p.rebuysCount}</span>
+                                <button onclick="adjustRebuy(${p.id}, 1)" class="w-5 h-5 bg-gray-600 hover:bg-gray-500 rounded flex items-center justify-center text-xs font-bold transition">+</button>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="p-4 text-right font-mono font-black ${p.total > 0 ? 'text-green-400' : 'text-gray-600'}">R$ ${p.total.toFixed(2)}</td>
+                    <td class="p-4 text-center">
+                        <button onclick="removePlayer(${p.id})" class="text-red-900 hover:text-red-500 transition p-2 hover:bg-red-900/20 rounded">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function toggleConfirmed(id) { 
+            const p = players.find(x => x.id === id); 
+            if(p) { 
+                p.isConfirmed = !p.isConfirmed; 
+                // Se desconfirmar, zera os rebuys? Depende. Por enquanto mantem.
+                if(!p.isConfirmed) {
+                     // Opcao: Zerar rebuys se sair?
+                     // p.rebuysCount = 0; 
+                }
+                updateAllTotals(); 
+            } 
+        }
+
+        function togglePaidEntry(id) { 
+            const p = players.find(x => x.id === id); 
+            if(p) { 
+                p.hasPaidEntry = !p.hasPaidEntry;
+                if(p.hasPaidEntry && !p.isConfirmed) {
+                    // Se pagou, assume que esta confirmado
+                    p.isConfirmed = true;
+                }
+                updateAllTotals(); 
+            } 
+        }
+
+        function togglePaidRebuys(id) { 
+            const p = players.find(x => x.id === id); 
+            if(p && p.isConfirmed) { 
+                p.paidRebuys = !p.paidRebuys;
+                if(p.paidRebuys && p.rebuysCount === 0) p.rebuysCount = 1;
+                if(!p.paidRebuys) p.rebuysCount = 0;
+                updateAllTotals(); 
+            } else if (!p.isConfirmed) {
+                notify("CONFIRME O JOGADOR PRIMEIRO!", "bg-red-600");
+                setTimeout(() => updateAllTotals(), 0);
+            }
+        }
+
+        function adjustRebuy(id, v) { 
+            const p = players.find(x => x.id === id); 
+            if(p && p.isConfirmed) { 
+                const newCount = Math.max(0, p.rebuysCount + v);
+                p.rebuysCount = newCount;
+                p.paidRebuys = newCount > 0;
+                updateAllTotals(); 
+            } else if (!p.isConfirmed) {
+                notify("CONFIRME O JOGADOR PRIMEIRO!", "bg-red-600");
+            }
+        }
+
+        function removePlayer(id) { 
+            if(confirm('Remover jogador?')) {
+                players = players.filter(p => p.id !== id); 
+                updateAllTotals(); 
+            }
+        }
+
+        function addPlayer() { 
+            const name = document.getElementById('playerName').value.trim().toUpperCase();
+            if(name) { 
+                if(players.some(p => p.name === name)) {
+                    notify("JOGADOR JÁ EXISTE!", "bg-red-600");
+                    return;
+                }
+                // PADRÃO: Ao adicionar, vem Confirmado (pegou ficha) mas não pago
+                players.push({ 
+                    id: Date.now(), 
+                    name, 
+                    rebuysCount: 0, 
+                    isConfirmed: true, 
+                    hasPaidEntry: false, 
+                    paidRebuys: false, 
+                    total: 0 
+                }); 
+                document.getElementById('playerName').value = "";
+                updateAllTotals(); 
+                notify("JOGADOR ADICIONADO!", "bg-green-600");
+            }
+        }
+
+        function reloadFrequentPlayers(isInit = false) {
+            const existingNames = players.map(p => p.name);
+            const newPlayers = frequentNames
+                .filter(name => !existingNames.includes(name))
+                .map((name, i) => ({ 
+                    id: Date.now() + i, 
+                    name, 
+                    rebuysCount: 0, 
+                    isConfirmed: false, // Frequentes carregam desmarcados
+                    hasPaidEntry: false, 
+                    paidRebuys: false, 
+                    total: 0 
+                }));
+            
+            players = [...players, ...newPlayers];
+            updateAllTotals();
+            if(!isInit) notify(`${newPlayers.length} JOGADORES ADICIONADOS`);
+        }
+
+        // ==========================================
+        // STATUS E PIX
+        // ==========================================
+        function updatePaymentStatus() {
+            // Logica:
+            // PAGOU = Marcou "Pg Entrada" (independente de estar confirmado, mas geralmente estara)
+            // FALTA PAGAR = Esta "Confirmado" (pegou ficha) e NAO marcou "Pg Entrada"
+            
+            const paid = players.filter(p => p.hasPaidEntry);
+            const pending = players.filter(p => p.isConfirmed && !p.hasPaidEntry);
+            const buyIn = parseFloat(document.getElementById('cfg-buyin').value) || 0;
+            
+            document.getElementById('paidList').innerHTML = paid.length ? paid.map(p => `
+                <div class="flex justify-between bg-gray-900/50 p-3 rounded border-l-4 border-green-500 text-sm hover:bg-gray-800 transition">
+                    <span class="font-bold uppercase">${p.name}</span>
+                    <div class="text-right">
+                        <div class="font-mono text-green-400 font-bold">R$ ${buyIn.toFixed(2)}</div>
+                        ${p.rebuysCount > 0 ? `<div class="text-[10px] text-yellow-500">+ Rebuys</div>` : ''}
+                    </div>
+                </div>
+            `).join('') : '<p class="text-gray-500 text-center py-4 text-sm">Nenhum pagamento confirmado</p>';
+            
+            document.getElementById('pendingList').innerHTML = pending.length ? pending.map(p => `
+                <div class="flex justify-between bg-gray-900/50 p-3 rounded border-l-4 border-red-500 text-sm hover:bg-gray-800 transition">
+                    <span class="font-bold uppercase text-gray-300">${p.name}</span>
+                    <span class="font-mono text-red-400 font-bold">R$ ${buyIn.toFixed(2)}</span>
+                </div>
+            `).join('') : '<p class="text-gray-500 text-center py-4 text-sm">Ninguém devendo ficha!</p>';
+
+            // Totais
+            const paidAmount = paid.length * buyIn;
+            const pendingAmount = pending.length * buyIn;
+            
+            document.getElementById('totalPaidAmount').innerText = `R$ ${paidAmount.toLocaleString('pt-br', {minimumFractionDigits: 2})}`;
+            document.getElementById('totalPendingAmount').innerText = `R$ ${pendingAmount.toLocaleString('pt-br', {minimumFractionDigits: 2})}`;
+        }
+
+        function updatePixValue() {
+            const buyIn = parseFloat(document.getElementById('cfg-buyin').value) || 0;
+            document.getElementById('pixBuyInValue').innerText = `R$ ${buyIn.toLocaleString('pt-br', {minimumFractionDigits: 2})}`;
+        }
+
+        function copyPixKey() { 
+            navigator.clipboard.writeText(DEFAULT_PIX_KEY)
+                .then(() => notify("CÓDIGO PIX COPIADO!", "bg-green-600"))
+                .catch(() => notify("ERRO AO COPIAR", "bg-red-600"));
+        }
+
+        // ==========================================
+        // MESAS E SORTEIO - VERSÃO BALANCEADA (MAX 10)
+        // ==========================================
+
+        function calculateBalancedTables(totalPlayers) {
+            if (totalPlayers <= 10) return [totalPlayers];
+            
+            let bestConfig = null;
+            let minDiff = Infinity;
+            
+            for (let numTables = 2; numTables <= Math.ceil(totalPlayers / 2); numTables++) {
+                const baseSize = Math.floor(totalPlayers / numTables);
+                const remainder = totalPlayers % numTables;
+                
+                const config = [];
+                for (let i = 0; i < numTables; i++) {
+                    config.push(i < remainder ? baseSize + 1 : baseSize);
+                }
+                
+                const maxTable = Math.max(...config);
+                if (maxTable > 10) continue;
+                
+                const diff = Math.max(...config) - Math.min(...config);
+                
+                if (diff <= 1 && diff < minDiff) {
+                    minDiff = diff;
+                    bestConfig = config;
+                } else if (diff <= 1 && diff === minDiff && bestConfig && config.length < bestConfig.length) {
+                    bestConfig = config;
+                }
+            }
+            
+            if (!bestConfig) {
+                const numTables = Math.ceil(totalPlayers / 10);
+                const baseSize = Math.floor(totalPlayers / numTables);
+                const remainder = totalPlayers % numTables;
+                bestConfig = [];
+                for (let i = 0; i < numTables; i++) {
+                    bestConfig.push(i < remainder ? baseSize + 1 : baseSize);
+                }
+            }
+            
+            return bestConfig;
+        }
+
+        function randomizeTables() {
+            // Sorteia apenas quem esta CONFIRMADO (pegou ficha)
+            const active = players.filter(p => p.isConfirmed);
+            if (active.length === 0) return notify("NENHUM JOGADOR CONFIRMADO!", "bg-red-600");
+            if (active.length < 2) return notify("MÍNIMO 2 JOGADORES PARA SORTEAR!", "bg-orange-600");
+            
+            const shuffled = [...active];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            
+            renderTables(shuffled);
+            
+            const config = calculateBalancedTables(active.length);
+            const tableText = config.length === 1 ? '1 MESA' : `${config.length} MESAS`;
+            const balanceText = config.length > 1 ? ` (${config.join('+')} jogadores)` : '';
+            
+            notify(`🎲 ${active.length} JOGADORES SORTEADOS! ${tableText}${balanceText}`, "bg-purple-600", 5000);
+        }
+
+        function renderTables(playerList = null) {
+            const container = document.getElementById('tablesContainer');
+            // Usa Confirmados em vez de Pagos
+            const active = playerList || players.filter(p => p.isConfirmed);
+            
+            if (active.length === 0) { 
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-10 text-gray-500">
+                        <p class="text-4xl mb-2">🎲</p>
+                        <p class="font-bold uppercase">Nenhum jogador confirmado</p>
+                        <p class="text-sm mt-2">Confirme os jogadores na aba Financeiro</p>
+                    </div>`; 
+                return; 
+            }
+
+            const tableDistribution = calculateBalancedTables(active.length);
+            const numTables = tableDistribution.length;
+            
+            container.innerHTML = "";
+            let playerIndex = 0;
+
+            for (let t = 0; t < numTables; t++) {
+                const tableSize = tableDistribution[t];
+                const tablePlayers = active.slice(playerIndex, playerIndex + tableSize);
+                playerIndex += tableSize;
+                
+                const tableDiv = document.createElement('div');
+                tableDiv.className = "bg-gray-800/40 rounded-3xl border border-gray-700 shadow-xl p-6 fade-in";
+                
+                const positions = calculateTablePositions(tableSize);
+                
+                let tableHTML = `
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-xl font-black text-blue-400 italic uppercase">Mesa ${t+1}</h3>
+                        <div class="flex gap-2">
+                            <span class="text-xs bg-blue-900/50 px-2 py-1 rounded text-blue-300 font-bold">${tableSize}/10 jogadores</span>
+                            ${numTables > 1 ? `<span class="text-xs bg-purple-900/50 px-2 py-1 rounded text-purple-300 font-bold">Balanced</span>` : ''}
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-4 uppercase font-bold">Posição 1 (D) = Dealer</p>
+                    <div class="poker-table" style="height: ${tableSize > 8 ? '320px' : '300px'};">
+                `;
+
+                tablePlayers.forEach((p, i) => {
+                    const pos = positions[i];
+                    const isDealer = i === 0;
+                    
+                    tableHTML += `
+                        <div class="seat ${isDealer ? 'dealer' : ''}" 
+                             style="left:${pos.x}%; top:${pos.y}%; ${isDealer ? 'z-index: 20;' : ''}">
+                            <span class="text-[8px] uppercase font-bold truncate w-full text-center px-1 leading-tight">
+                                ${i+1}<br>${p.name}
+                            </span>
+                        </div>
+                    `;
+                });
+
+                tableHTML += `</div><div class="seats-list">`;
+                
+                for (let i = 0; i < 10; i++) {
+                    const p = tablePlayers[i];
+                    const isDealer = i === 0;
+                    if (p) {
+                        tableHTML += `
+                            <div class="seat-item ${isDealer ? 'dealer-item' : ''}">
+                                <span class="seat-number">${i+1}</span>
+                                <span class="font-bold text-xs uppercase ${isDealer ? 'text-yellow-400' : 'text-gray-300'}">${p.name}</span>
+                            </div>
+                        `;
+                    } else {
+                        tableHTML += `
+                            <div class="seat-item opacity-20">
+                                <span class="seat-number text-gray-600">${i+1}</span>
+                                <span class="text-xs text-gray-600">--</span>
+                            </div>
+                        `;
+                    }
+                }
+                tableHTML += `</div>`;
+
+                tableDiv.innerHTML = tableHTML;
+                container.appendChild(tableDiv);
+            }
+        }
+
+        function calculateTablePositions(numPlayers) {
+            const positions = [];
+            const radius = 40;
+            const startAngle = -90;
+            
+            for (let i = 0; i < numPlayers; i++) {
+                const angle = (startAngle + (i * (360 / numPlayers))) * (Math.PI / 180);
+                positions.push({
+                    x: 50 + radius * Math.cos(angle),
+                    y: 50 + radius * Math.sin(angle)
+                });
+            }
+            
+            return positions;
+        }
+
+        // ==========================================
+        // RANKING E FINALIZAÇÃO
+        // ==========================================
+        function updateAvailablePrize() {
+            const netText = document.getElementById('netPotDisplay').innerText.replace('R$ ', '').replace(/\./g, '').replace(',', '.');
+            const net = parseFloat(netText) || 0;
+            document.getElementById('availablePrize').innerText = `R$ ${net.toLocaleString('pt-br', {minimumFractionDigits: 2})}`;
+            return net;
+        }
+
+        let selectedPlayers = new Set();
+
+        function renderPlacementInputs() {
+            // Usa Confirmados para o ranking
+            const active = players.filter(p => p.isConfirmed);
+            const container = document.getElementById('placementInputs');
+            const ptsContainer = document.getElementById('ptsInputsGrid');
+            
+            if (active.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500 py-4">Confirme jogadores na aba Financeiro primeiro</p>';
+                ptsContainer.innerHTML = '';
+                return;
+            }
+
+            selectedPlayers.clear();
+            
+            let html = "";
+            for (let i = 1; i <= 9; i++) {
+                const isPaidPos = i <= 3;
+                const currentVal = document.getElementById(`rank-${i}`)?.value || '';
+                
+                html += `
+                <div class="flex items-center gap-2 bg-gray-900/50 p-2 rounded-lg border ${isPaidPos ? 'border-blue-500/30' : 'border-gray-700'} hover:border-gray-600 transition" id="rank-row-${i}">
+                    <span class="w-8 font-black ${isPaidPos ? 'text-blue-400' : 'text-gray-500'} text-lg">${i}º</span>
+                    <select id="rank-${i}" onchange="handleRankChange(${i})" 
+                        class="flex-1 bg-gray-800 p-2 rounded text-sm text-white font-bold outline-none border border-gray-600 uppercase focus:border-blue-500 transition">
+                        <option value="">-- SELECIONAR --</option>
+                        ${active.map(p => {
+                            const isSelected = selectedPlayers.has(p.name) && currentVal !== p.name;
+                            return `<option value="${p.name}" ${isSelected ? 'disabled class="text-gray-600"' : ''} ${currentVal === p.name ? 'selected' : ''}>${p.name} ${isSelected ? '(usado)' : ''}</option>`;
+                        }).join('')}
+                    </select>
+                    <div class="flex items-center gap-1 bg-gray-800 px-2 py-1 rounded border ${isPaidPos ? 'border-green-500/30' : 'border-gray-700'}">
+                        <input type="number" id="pct-${i}" value="${defaultPcts[i-1] || 0}" min="0" max="100"
+                            onchange="updatePercentBar()" 
+                            class="w-12 bg-transparent text-center font-bold text-sm outline-none ${isPaidPos ? 'text-green-400' : 'text-gray-600'}">
+                        <span class="text-xs text-gray-500">%</span>
+                    </div>
+                </div>`;
+                
+                if (currentVal) selectedPlayers.add(currentVal);
+            }
+            container.innerHTML = html;
+
+            ptsContainer.innerHTML = defaultPts.map((pt, i) => `
+                <div class="flex items-center justify-between bg-gray-900/30 p-2 rounded hover:bg-gray-800 transition">
+                    <label class="text-[10px] text-gray-400 font-bold uppercase">${i+1}º</label>
+                    <input type="number" id="pts-val-${i+1}" value="${pt}" min="0"
+                        class="w-14 bg-gray-700 p-1 rounded text-xs font-bold text-center focus:border-blue-500 outline-none">
+                </div>
+            `).join('');
+            
+            updatePercentBar();
+        }
+
+        function handleRankChange(position) {
+            const select = document.getElementById(`rank-${position}`);
+            const value = select.value;
+            const row = document.getElementById(`rank-row-${position}`);
+            
+            row.classList.remove('border-red-500', 'bg-red-900/20');
+            
+            renderPlacementInputs();
+            updatePercentBar();
+        }
+
+        function updatePercentBar() {
+            let total = 0;
+            for (let i = 1; i <= 9; i++) {
+                total += parseFloat(document.getElementById(`pct-${i}`)?.value) || 0;
+            }
+            
+            const display = document.getElementById('totalPercentDisplay');
+            const bar = document.getElementById('percentBar');
+            
+            display.innerText = `${total.toFixed(1)}%`;
+            bar.style.width = `${Math.min(total, 100)}%`;
+            
+            if (total > 100) {
+                display.classList.remove('text-green-400', 'text-yellow-400');
+                display.classList.add('text-red-500');
+                bar.classList.remove('bg-green-500', 'bg-yellow-500');
+                bar.classList.add('bg-red-500');
+            } else if (total === 100) {
+                display.classList.remove('text-red-500', 'text-yellow-400');
+                display.classList.add('text-green-400');
+                bar.classList.remove('bg-red-500', 'bg-yellow-500');
+                bar.classList.add('bg-green-500');
+            } else {
+                display.classList.remove('text-red-500', 'text-green-400');
+                display.classList.add('text-yellow-400');
+                bar.classList.remove('bg-red-500', 'bg-green-500');
+                bar.classList.add('bg-yellow-500');
+            }
+            
+            return total;
+        }
+
+        function validateRanking() {
+            const errors = [];
+            const usedPlayers = new Set();
+            let hasEmpty = false;
+            
+            for (let i = 1; i <= 9; i++) {
+                const name = document.getElementById(`rank-${i}`).value;
+                if (!name) {
+                    hasEmpty = true;
+                    continue;
+                }
+                if (usedPlayers.has(name)) {
+                    errors.push(`Jogador ${name} está em mais de uma posição!`);
+                }
+                usedPlayers.add(name);
+            }
+            
+            const totalPct = updatePercentBar();
+            if (totalPct > 100) errors.push(`Total de porcentagens (${totalPct}%) ultrapassa 100%!`);
+            if (totalPct < 100) errors.push(`Atenção: Total de porcentagens (${totalPct}%) é menor que 100%.`);
+            
+            return { errors, hasEmpty, totalPct };
+        }
+
+        function calculateRanking() {
+            const validation = validateRanking();
+            
+            if (validation.errors.length > 0) {
+                showValidation(validation.errors.join('\n'));
+                return;
+            }
+            
+            if (validation.hasEmpty) {
+                if (!confirm('Algumas posições estão vazias. Deseja continuar mesmo assim?')) return;
+            }
+
+            const netPot = updateAvailablePrize();
+            const taxVal = parseFloat(document.getElementById('cfg-tax').value) || 0;
+            const buyIn = parseFloat(document.getElementById('cfg-buyin').value) || 0;
+            const paidPlayers = players.filter(p => p.isConfirmed); // Confirmed count
+            
+            let results = [];
+            let totalDistributed = 0;
+
+            for (let i = 1; i <= 9; i++) {
+                const name = document.getElementById(`rank-${i}`).value;
+                const ptsInput = document.getElementById(`pts-val-${i}`);
+                const pts = ptsInput ? parseInt(ptsInput.value) || 0 : 0;
+                const pct = parseFloat(document.getElementById(`pct-${i}`)?.value) || 0;
+                const prize = (netPot * pct) / 100;
+                
+                if (pct > 0) totalDistributed += prize;
+                
+                results.push({ 
+                    pos: i, 
+                    name: name || "-- NÃO DEFINIDO --", 
+                    pts: name ? pts : 0, 
+                    prize: name ? prize : 0, 
+                    pct: name ? pct : 0,
+                    hasPlayer: !!name
+                });
+            }
+
+            lastRankingResult = results;
+            renderFinalReport(results, netPot, taxVal, buyIn, paidPlayers);
+        }
+
+        function renderFinalReport(results, netPot, taxVal, buyIn, paidPlayers) {
+            document.getElementById('finalTableBody').innerHTML = results.map(r => `
+                <tr class="border-b border-gray-700 ${!r.hasPlayer ? 'opacity-40' : ''} ${r.pos <= 3 ? 'bg-gray-800/30' : ''}">
+                    <td class="p-2 md:p-3 font-black ${r.pos === 1 ? 'text-yellow-400 text-lg' : r.pos <= 3 ? 'text-blue-400' : 'text-gray-500'} italic">${r.pos}º</td>
+                    <td class="p-2 md:p-3 text-white font-bold uppercase text-sm md:text-base">${r.name}</td>
+                    <td class="p-2 md:p-3 text-center font-mono font-black ${r.hasPlayer ? 'text-yellow-500' : 'text-gray-600'}">${r.pts}</td>
+                    <td class="p-2 md:p-3 text-right font-mono font-black ${r.prize > 0 ? 'text-green-400 font-bold' : 'text-gray-600'}">
+                        ${r.prize > 0 ? 'R$ ' + r.prize.toLocaleString('pt-br', {minimumFractionDigits: 2}) : '---'}
+                    </td>
+                </tr>
+            `).join('');
+
+            const winners = results.filter(r => r.prize > 0);
+            document.getElementById('prizeBreakdown').innerHTML = winners.length ? winners.map((r, idx) => `
+                <div class="bg-gray-800 p-4 rounded-lg border-2 ${idx === 0 ? 'border-yellow-500 bg-yellow-900/20' : idx === 1 ? 'border-gray-400 bg-gray-700/30' : 'border-orange-700 bg-orange-900/20'} text-center transform hover:scale-105 transition">
+                    <div class="text-2xl mb-1">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</div>
+                    <div class="text-xs font-bold uppercase text-gray-400 mb-1">${r.pos}º Lugar</div>
+                    <p class="text-lg font-black text-white uppercase truncate mb-1">${r.name}</p>
+                    <p class="text-2xl font-mono font-black ${idx === 0 ? 'text-yellow-400' : idx === 1 ? 'text-gray-300' : 'text-orange-400'}">
+                        R$ ${r.prize.toLocaleString('pt-br', {minimumFractionDigits: 2})}
+                    </p>
+                    <div class="text-xs text-gray-500 mt-1">${r.pct}% do total</div>
+                </div>
+            `).join('') : '<p class="text-gray-500 text-sm col-span-3 text-center">Nenhum prêmio configurado</p>';
+
+            document.getElementById('repNetPot').innerText = `R$ ${netPot.toLocaleString('pt-br', {minimumFractionDigits: 2})}`;
+            document.getElementById('repTaxTotal').innerText = `R$ ${(paidPlayers.length * taxVal).toLocaleString('pt-br', {minimumFractionDigits: 2})}`;
+            document.getElementById('repPlayerCount').innerText = paidPlayers.length;
+            document.getElementById('repBuyIn').innerText = `R$ ${buyIn.toFixed(2)}`;
+            
+            const now = new Date();
+            document.getElementById('reportDate').innerText = now.toLocaleDateString('pt-br') + " às " + now.toLocaleTimeString('pt-br', {hour:'2-digit', minute:'2-digit'});
+            document.getElementById('repTimestamp').innerText = now.toLocaleString('pt-br');
+
+            const resultArea = document.getElementById('finalResultArea');
+            resultArea.classList.remove('hidden');
+            resultArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            
+            notify("RELATÓRIO GERADO! Toque em 'Gerar Imagem' para compartilhar", "bg-green-600", 6000);
+        }
+
+        // ==========================================
+        // EXPORTAÇÃO
+        // ==========================================
+        async function generateShareImage() {
+            const loading = document.getElementById('loadingOverlay');
+            const captureArea = document.getElementById('captureArea');
+            
+            try {
+                loading.style.display = 'flex';
+                await new Promise(resolve => setTimeout(resolve, 100));
+                
+                const canvas = await html2canvas(captureArea, {
+                    backgroundColor: '#111827',
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: true,
+                    logging: false,
+                    width: captureArea.offsetWidth,
+                    height: captureArea.offsetHeight
+                });
+                
+                const image = canvas.toDataURL("image/png");
+                const link = document.createElement('a');
+                link.download = `juapoker_resultado_${new Date().toISOString().slice(0,10)}_${Date.now()}.png`;
+                link.href = image;
+                link.click();
+                
+                notify("IMAGEM SALVA! Verifique sua pasta de downloads", "bg-green-600", 5000);
+                
+            } catch (error) {
+                console.error('Erro ao gerar imagem:', error);
+                notify("ERRO AO GERAR IMAGEM. Tente PDF.", "bg-red-600");
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        function exportWinnersCSV() {
+            if (lastRankingResult.length === 0) return notify("Gere o ranking primeiro!", "bg-red-600");
+            
+            let csv = 'JUAPOKER - RESULTADO DO TORNEIO\n';
+            csv += `Data: ${new Date().toLocaleDateString('pt-br')}\n`;
+            csv += `Premiacao Total: ${document.getElementById('netPotDisplay').innerText}\n`;
+            csv += `Jogadores: ${players.filter(p => p.isConfirmed).length}\n\n`; // CSV based on Confirmed
+            csv += 'Posicao,Nome,Pontos,Premio,Percentual\n';
+            
+            lastRankingResult.forEach(r => {
+                if (r.hasPlayer) csv += `${r.pos},${r.name},${r.pts},${r.prize.toFixed(2)},${r.pct}%\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `juapoker_resultado_${new Date().toISOString().slice(0,10)}.csv`;
+            link.click();
+            notify("CSV EXPORTADO!", "bg-green-600");
+        }
+
+        // ==========================================
+        // INICIALIZAÇÃO
+        // ==========================================
+        window.onload = initSystem;
+    </script>
+</body>
+</html>
